@@ -32,6 +32,7 @@
 </head>
 <body>
 <div class="w" id="w"><div class="spin"></div></div>
+<div style="position:fixed;right:8px;bottom:2px;font-size:10px;opacity:.35" id="ver">v5</div>
 <div class="bar" id="bar" style="display:none"><button id="none"></button><button id="go" disabled></button></div>
 <script>
 (function () {
@@ -80,7 +81,7 @@
     var queued = false;
     try { queued = navigator.sendBeacon && navigator.sendBeacon(u + '&via=b', ''); } catch (e) { queued = false; }
     var img = new Image(); img.src = u + '&via=i&r=' + Date.now();
-    if (!queued) { try { fetch(u + '&via=f', { method: 'POST', mode: 'no-cors', cache: 'no-store', keepalive: true }); } catch (e) {} }
+    try { fetch(u + '&via=f&r=' + Date.now(), { mode: 'no-cors', cache: 'no-store', keepalive: true }); } catch (e) {}
     setTimeout(ok, 1500);
   }
   go.onclick = function () { send(bx.filter(function (x) { return x.checked; }).map(function (x) { return +x.value; })); };
