@@ -76,10 +76,12 @@
       setTimeout(function () { try { tg && tg.close(); } catch (e) {} }, 1200);
     }
     // sendBeacon доставляет запрос, даже если ответ Google не прочитать; запасной путь: обычный запрос
+    // Два пути сразу: POST (sendBeacon) и GET (картинка). Бот засчитает первый, второй ответит «уже позади».
     var queued = false;
-    try { queued = navigator.sendBeacon && navigator.sendBeacon(u, ''); } catch (e) { queued = false; }
-    if (queued) { setTimeout(ok, 400); return; }
-    fetch(u, { method: 'POST', mode: 'no-cors', cache: 'no-store', keepalive: true }).then(ok).catch(function () { msg(d.err); });
+    try { queued = navigator.sendBeacon && navigator.sendBeacon(u + '&via=b', ''); } catch (e) { queued = false; }
+    var img = new Image(); img.src = u + '&via=i&r=' + Date.now();
+    if (!queued) { try { fetch(u + '&via=f', { method: 'POST', mode: 'no-cors', cache: 'no-store', keepalive: true }); } catch (e) {} }
+    setTimeout(ok, 1500);
   }
   go.onclick = function () { send(bx.filter(function (x) { return x.checked; }).map(function (x) { return +x.value; })); };
   none.onclick = function () { send([]); };
