@@ -38,42 +38,51 @@
   var tg = null;
   try { tg = window.Telegram && Telegram.WebApp; tg.ready(); tg.expand(); } catch (e) { tg = null; }
   var q = new URLSearchParams(location.search);
-  var api = q.get('api'), c = q.get('c'), s = q.get('s'), t = q.get('t');
+  var api = q.get('api'), c = q.get('c'), s = q.get('s'), t = q.get('t'), raw = q.get('d');
   var w = document.getElementById('w'), bar = document.getElementById('bar');
   function esc(x) { return String(x).replace(/[&<>"]/g, function (m) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[m]; }); }
   function msg(text) { bar.style.display = 'none'; w.innerHTML = '<div class="msg">' + esc(text) + '</div>'; }
-  function call(params) {
-    var u = api + '?' + params + '&c=' + encodeURIComponent(c) + '&s=' + encodeURIComponent(s) + '&t=' + encodeURIComponent(t);
-    return fetch(u, { redirect: 'follow' }).then(function (r) { return r.json(); });
-  }
-  if (!api || !c || !t) { msg('Ссылка неполная. Вернитесь в чат.'); return; }
-  call('clj=1').then(function (d) {
-    if (!d.ok) { msg(d.msg || 'Ошибка'); return; }
-    document.documentElement.lang = d.lang === 'ka' ? 'ka' : 'ru';
-    w.innerHTML = '<div class="k">' + esc(d.kicker) + '</div><h1>' + esc(d.title) + '</h1><p class="hint">' + esc(d.hint) + '</p>' +
-      d.items.map(function (x, i) {
-        return '<label class="i"><input type="checkbox" value="' + i + '"><span>' + esc(x.t) + (x.n ? '<span class="n">' + esc(x.n) + '</span>' : '') + '</span></label>';
-      }).join('');
-    var none = document.getElementById('none'), go = document.getElementById('go');
-    none.textContent = d.none; go.textContent = d.done; bar.style.display = 'flex';
-    var bx = [].slice.call(document.querySelectorAll('input'));
-    bx.forEach(function (b) {
-      b.onchange = function () {
-        b.parentNode.classList.toggle('on', b.checked);
-        go.disabled = !bx.some(function (x) { return x.checked; });
-        try { tg && tg.HapticFeedback.selectionChanged(); } catch (e) {}
-      };
-    });
-    function send(v) {
-      bar.style.display = 'none'; w.innerHTML = '<div class="spin"></div>';
-      call('cls=1&d=' + v.join(',')).then(function (r) {
-        msg(r.msg || (r.ok ? '✅' : 'Ошибка'));
-        if (r.ok) { try { tg && tg.HapticFeedback.notificationOccurred('success'); } catch (e) {} setTimeout(function () { try { tg && tg.close(); } catch (e) {} }, 900); }
-      }).catch(function () { msg(d.lang === 'ka' ? 'ვერ შეინახა. დახურეთ ფანჯარა და უპასუხეთ ჩატში ღილაკებით.' : 'Не получилось сохранить. Закройте окно и ответьте кнопками в чате.'); });
+  var d = null;
+  try {
+    var b = raw.replace(/-/g, '+').replace(/_/g, '/'); while (b.length % 4) b += '=';
+    var bin = atob(b), bytes = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    d = JSON.parse(new TextDecoder('utf-8').decode(bytes));
+  } catch (e) { d = null; }
+  if (!api || !c || !t || !d) { msg('Ссылка неполная. Вернитесь в чат.'); return; }
+  document.documentElement.lang = d.l === 'ka' ? 'ka' : 'ru';
+  w.innerHTML = '<div class="k">' + esc(d.k) + '</div><h1>' + esc(d.ti) + '</h1><p class="hint">' + esc(d.h) + '</p>' +
+    d.it.map(function (x, i) {
+      return '<label class="i"><input type="checkbox" value="' + i + '"><span>' + esc(x[0]) + (x[1] ? '<span class="n">' + esc(x[1]) + '</span>' : '') + '</span></label>';
+    }).join('');
+  var none = document.getElementById('none'), go = document.getElementById('go');
+  none.textContent = d.no; go.textContent = d.ok; bar.style.display = 'flex';
+  var bx = [].slice.call(document.querySelectorAll('input'));
+  bx.forEach(function (b) {
+    b.onchange = function () {
+      b.parentNode.classList.toggle('on', b.checked);
+      go.disabled = !bx.some(function (x) { return x.checked; });
+      try { tg && tg.HapticFeedback.selectionChanged(); } catch (e) {}
+    };
+  });
+  // Отметки уходят боту обычным запросом; ответ Google не читаем (он приходит через перенаправление),
+  // бот сам обновит сообщение в чате.
+  function send(v) {
+    bar.style.display = 'none'; w.innerHTML = '<div class="spin"></div>';
+    var u = api + '?cls=1&m=' + v.join(',') + '&c=' + encodeURIComponent(c) + '&s=' + encodeURIComponent(s) + '&t=' + encodeURIComponent(t);
+    function ok() {
+      msg(d.sent);
+      try { tg && tg.HapticFeedback.notificationOccurred('success'); } catch (e) {}
+      setTimeout(function () { try { tg && tg.close(); } catch (e) {} }, 1200);
     }
-    go.onclick = function () { send(bx.filter(function (x) { return x.checked; }).map(function (x) { return +x.value; })); };
-    none.onclick = function () { send([]); };
-  }).catch(function () { msg('Не удалось загрузить чек-лист. Закройте окно и ответьте кнопками в чате.'); });
+    // sendBeacon доставляет запрос, даже если ответ Google не прочитать; запасной путь: обычный запрос
+    var queued = false;
+    try { queued = navigator.sendBeacon && navigator.sendBeacon(u, ''); } catch (e) { queued = false; }
+    if (queued) { setTimeout(ok, 400); return; }
+    fetch(u, { method: 'POST', mode: 'no-cors', cache: 'no-store', keepalive: true }).then(ok).catch(function () { msg(d.err); });
+  }
+  go.onclick = function () { send(bx.filter(function (x) { return x.checked; }).map(function (x) { return +x.value; })); };
+  none.onclick = function () { send([]); };
 })();
 </script>
 </body>
