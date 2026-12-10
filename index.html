@@ -51,7 +51,7 @@
   } catch (e) { d = null; }
   if (!api || !c || !t || !d) { msg('Ссылка неполная. Вернитесь в чат.'); return; }
   document.documentElement.lang = d.l === 'ka' ? 'ka' : 'ru';
-  w.innerHTML = '<div class="k">' + esc(d.k) + ' · v6</div><h1>' + esc(d.ti) + '</h1><p class="hint">' + esc(d.h) + '</p>' +
+  w.innerHTML = '<div class="k">' + esc(d.k) + ' · v7</div><h1>' + esc(d.ti) + '</h1><p class="hint">' + esc(d.h) + '</p>' +
     d.it.map(function (x, i) {
       return '<label class="i"><input type="checkbox" value="' + i + '"><span>' + esc(x[0]) + (x[1] ? '<span class="n">' + esc(x[1]) + '</span>' : '') + '</span></label>';
     }).join('');
@@ -79,14 +79,12 @@
     // Два пути сразу: POST (sendBeacon) и GET (картинка). Бот засчитает первый, второй ответит «уже позади».
     // Проверочная версия: окно не закрывается, показывает, что произошло с отправкой
     var rep = ['адрес: ' + api.replace(/^https:\/\//, '').slice(0, 40) + '…'];
-    var queued = false;
-    try { queued = navigator.sendBeacon && navigator.sendBeacon(u + '&via=b', ''); } catch (e) { rep.push('beacon ошибка: ' + e); }
-    rep.push('beacon: ' + queued);
-    var img = new Image();
+    // Без cookies Google: если на телефоне вход в несколько аккаунтов Google, запрос с cookies Google не доходит до бота
+    var img = new Image(); img.crossOrigin = 'anonymous'; img.referrerPolicy = 'no-referrer';
     img.onload = function () { rep.push('картинка: загружена'); show(); };
     img.onerror = function () { rep.push('картинка: запрос ушёл (ответ не картинка)'); show(); };
     img.src = u + '&via=i&r=' + Date.now();
-    fetch(u + '&via=f&r=' + Date.now(), { mode: 'no-cors', cache: 'no-store' })
+    fetch(u + '&via=f&r=' + Date.now(), { mode: 'no-cors', cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer' })
       .then(function (r) { rep.push('fetch: ушёл, тип ' + r.type); show(); })
       .catch(function (e) { rep.push('fetch: ошибка ' + e); show(); });
     function show() { w.innerHTML = '<div class="msg">' + esc(d.sent) + '</div><pre style="white-space:pre-wrap;font-size:12px;opacity:.7;padding:0 16px">' + esc(rep.join('\n')) + '</pre>'; }
