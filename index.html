@@ -11,80 +11,118 @@
     --card:var(--tg-theme-secondary-bg-color,#f4f4f5);--ok:#2fa84f;--okbg:rgba(47,168,79,.12);--line:rgba(127,127,127,.25);
   }
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{overflow-x:hidden}
   body{margin:0;font:16px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--text)}
-  .w{padding:16px 16px 110px}
+  .w{padding:14px 16px 110px}
+  .top{display:flex;align-items:center;justify-content:space-between;min-height:26px}
   .k{font-size:13px;color:var(--hint);letter-spacing:.04em;text-transform:uppercase}
-  h1{font-size:22px;margin:4px 0 6px}
+  .back{font-size:15px;color:var(--ok);background:none;border:0;padding:4px 0;flex:none}
+  .prog{display:flex;gap:4px;margin:8px 0 10px}
+  .prog i{flex:1;height:4px;border-radius:2px;background:var(--line)}
+  .prog i.on{background:var(--ok)}
+  h1{font-size:22px;margin:2px 0 6px}
   .hint{color:var(--hint);margin:0 0 14px}
-  label.i{display:flex;gap:12px;align-items:flex-start;padding:14px 12px;border:1px solid var(--line);border-radius:12px;margin:0 0 10px;background:var(--bg);cursor:pointer}
+  label.i{display:flex;gap:12px;align-items:flex-start;padding:14px 12px;border:1px solid var(--line);border-radius:12px;margin:0 0 10px;background:var(--bg);cursor:pointer;transition:background .15s,border-color .15s}
   label.i.on{border-color:var(--ok);background:var(--okbg)}
   input{width:24px;height:24px;margin:0;flex:none;accent-color:var(--ok)}
   .n{display:block;color:var(--hint);font-size:14px;margin-top:2px}
   .bar{position:fixed;left:0;right:0;bottom:0;padding:12px 16px calc(14px + env(safe-area-inset-bottom));background:var(--bg);border-top:1px solid var(--line);display:flex;gap:10px}
-  button{flex:1;font-size:17px;padding:14px;border:0;border-radius:12px;font-weight:500}
+  button.b{flex:1;font-size:17px;padding:14px;border:0;border-radius:12px;font-weight:500}
   #none{background:var(--card);color:var(--text)}
   #go{background:var(--ok);color:#fff}
   #go:disabled{opacity:.4}
   .msg{padding:48px 20px;text-align:center;font-size:18px}
-  .spin{margin:60px auto;width:28px;height:28px;border:3px solid var(--line);border-top-color:var(--ok);border-radius:50%;animation:r 1s linear infinite}
-  @keyframes r{to{transform:rotate(360deg)}}
+  .q{animation:in .22s ease-out}
+  .q.rev{animation:inr .22s ease-out}
+  @keyframes in{from{opacity:0;transform:translateX(24px)}to{opacity:1;transform:none}}
+  @keyframes inr{from{opacity:0;transform:translateX(-24px)}to{opacity:1;transform:none}}
+  .ver{position:fixed;right:8px;top:4px;font-size:10px;opacity:.3}
 </style>
 </head>
 <body>
-<div class="w" id="w"><div class="spin"></div></div>
-<div class="bar" id="bar" style="display:none"><button id="none"></button><button id="go" disabled></button></div>
+<div class="ver">v9</div>
+<div class="w" id="w"></div>
+<div class="bar" id="bar" style="display:none"><button class="b" id="none"></button><button class="b" id="go" disabled></button></div>
 <script>
 (function () {
+  var T = {
+    ru: { k: 'Оценка этапа', q: 'Вопрос', of: 'из', h: 'Отметьте, что официант сделал. Неотмеченное значит «не сделал».',
+      no: 'Ничего из этого', nx: 'Далее', ok: 'Готово', bk: '← Назад', sent: '✅ Отмечено. Возвращайтесь в чат.',
+      err: 'Не получилось отправить. Закройте окно и ответьте кнопками в чате.', bad: 'Ссылка неполная. Вернитесь в чат.' },
+    ka: { k: 'ეტაპის შეფასება', q: 'კითხვა', of: '/', h: 'მონიშნეთ, რა გააკეთა მიმტანმა. მოუნიშნავი ნიშნავს «არ გააკეთა».',
+      no: 'არაფერი', nx: 'შემდეგი', ok: 'მზადაა', bk: '← უკან', sent: '✅ მონიშნულია. დაბრუნდით ჩატში.',
+      err: 'ვერ გაიგზავნა. დახურეთ ფანჯარა და უპასუხეთ ჩატში ღილაკებით.', bad: 'ბმული არასრულია. დაბრუნდით ჩატში.' }
+  };
   var tg = null;
   try { tg = window.Telegram && Telegram.WebApp; tg.ready(); tg.expand(); } catch (e) { tg = null; }
-  var q = new URLSearchParams(location.search);
-  var api = q.get('api'), c = q.get('c'), s = q.get('s'), t = q.get('t'), raw = q.get('d');
   var w = document.getElementById('w'), bar = document.getElementById('bar');
+  var none = document.getElementById('none'), go = document.getElementById('go');
   function esc(x) { return String(x).replace(/[&<>"]/g, function (m) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[m]; }); }
   function msg(text) { bar.style.display = 'none'; w.innerHTML = '<div class="msg">' + esc(text) + '</div>'; }
+  function haptic(kind) { try { if (kind === 'ok') tg.HapticFeedback.notificationOccurred('success'); else tg.HapticFeedback.selectionChanged(); } catch (e) {} }
+
+  // Данные приходят в самой ссылке (d = JSON в base64)
   var d = null;
   try {
+    var raw = new URLSearchParams(location.search).get('d');
     var b = raw.replace(/-/g, '+').replace(/_/g, '/'); while (b.length % 4) b += '=';
     var bin = atob(b), bytes = new Uint8Array(bin.length);
     for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
     d = JSON.parse(new TextDecoder('utf-8').decode(bytes));
   } catch (e) { d = null; }
-  if (!api || !c || !t || !d) { msg('Ссылка неполная. Вернитесь в чат.'); return; }
-  document.documentElement.lang = d.l === 'ka' ? 'ka' : 'ru';
-  w.innerHTML = '<div class="k">' + esc(d.k) + ' · v8</div><h1>' + esc(d.ti) + '</h1><p class="hint">' + esc(d.h) + '</p>' +
-    d.it.map(function (x, i) {
-      return '<label class="i"><input type="checkbox" value="' + i + '"><span>' + esc(x[0]) + (x[1] ? '<span class="n">' + esc(x[1]) + '</span>' : '') + '</span></label>';
-    }).join('');
-  var none = document.getElementById('none'), go = document.getElementById('go');
-  none.textContent = d.no; go.textContent = d.ok; bar.style.display = 'flex';
-  var bx = [].slice.call(document.querySelectorAll('input'));
-  bx.forEach(function (b) {
-    b.onchange = function () {
-      b.parentNode.classList.toggle('on', b.checked);
-      go.disabled = !bx.some(function (x) { return x.checked; });
-      try { tg && tg.HapticFeedback.selectionChanged(); } catch (e) {}
-    };
-  });
-  // Отметки уходят боту обычным запросом; ответ Google не читаем (он приходит через перенаправление),
-  // бот сам обновит сообщение в чате.
-  // Отметки уходят боту через сам Telegram: ссылка t.me/бот?start=… (бот засчитает и удалит служебное сообщение).
-  // Запасной путь: обычный запрос к боту (без данных входа в Google).
-  function send(v) {
-    bar.style.display = 'none'; w.innerHTML = '<div class="spin"></div>';
-    var bits = 0; v.forEach(function (i) { bits |= (1 << i); });
-    var u = api + '?cls=1&m=' + v.join(',') + '&c=' + encodeURIComponent(c) + '&s=' + encodeURIComponent(s) + '&t=' + encodeURIComponent(t);
-    try { fetch(u + '&r=' + Date.now(), { mode: 'no-cors', cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer' }); } catch (e) {}
-    msg(d.sent);
-    try { tg && tg.HapticFeedback.notificationOccurred('success'); } catch (e) {}
-    if (d.bu && tg && tg.openTelegramLink) {
-      setTimeout(function () {
-        try { tg.openTelegramLink('https://t.me/' + d.bu + '?start=cl' + s + '_' + bits.toString(16) + '_' + t); } catch (e) {}
-        setTimeout(function () { try { tg.close(); } catch (e) {} }, 600);
-      }, 300);
-    } else setTimeout(function () { try { tg && tg.close(); } catch (e) {} }, 1500);
+  var L = T[(d && d.l) === 'ka' ? 'ka' : 'ru'];
+  document.documentElement.lang = (d && d.l) === 'ka' ? 'ka' : 'ru';
+  if (!d || !d.qs || !d.qs.length || !d.tk) { msg(L.bad); return; }
+
+  var qs = d.qs, cur = 0, marks = qs.map(function () { return []; });
+
+  function render(dir) {
+    var q = qs[cur], n = qs.length;
+    var prog = n > 1 ? '<div class="prog">' + qs.map(function (x, i) { return '<i class="' + (i <= cur ? 'on' : '') + '"></i>'; }).join('') + '</div>' : '';
+    w.innerHTML = '<div class="q' + (dir < 0 ? ' rev' : '') + '">' +
+      '<div class="top"><div class="k">' + esc(L.k) + (n > 1 ? ' · ' + esc(L.q) + ' ' + (cur + 1) + ' ' + esc(L.of) + ' ' + n : '') + '</div>' +
+      (cur > 0 ? '<button class="back" id="back">' + esc(L.bk) + '</button>' : '') + '</div>' + prog +
+      '<h1>' + esc(q.ti) + '</h1><p class="hint">' + esc(L.h) + '</p>' +
+      q.it.map(function (x, i) {
+        var on = marks[cur].indexOf(i) !== -1;
+        return '<label class="i' + (on ? ' on' : '') + '"><input type="checkbox" value="' + i + '"' + (on ? ' checked' : '') + '><span>' + esc(x[0]) +
+          (x[1] ? '<span class="n">' + esc(x[1]) + '</span>' : '') + '</span></label>';
+      }).join('') + '</div>';
+    none.textContent = L.no;
+    go.textContent = cur < n - 1 ? L.nx : L.ok;
+    bar.style.display = 'flex';
+    var bx = [].slice.call(w.querySelectorAll('input'));
+    go.disabled = !bx.some(function (x) { return x.checked; });
+    bx.forEach(function (b) {
+      b.onchange = function () {
+        b.parentNode.classList.toggle('on', b.checked);
+        marks[cur] = bx.filter(function (x) { return x.checked; }).map(function (x) { return +x.value; });
+        go.disabled = !marks[cur].length;
+        haptic();
+      };
+    });
+    var back = document.getElementById('back');
+    if (back) back.onclick = function () { cur--; render(-1); haptic(); };
+    window.scrollTo(0, 0);
   }
-  go.onclick = function () { send(bx.filter(function (x) { return x.checked; }).map(function (x) { return +x.value; })); };
-  none.onclick = function () { send([]); };
+  function next() { if (cur < qs.length - 1) { cur++; render(1); haptic(); } else send(); }
+  go.onclick = next;
+  none.onclick = function () { marks[cur] = []; next(); };
+
+  // Отметки уходят боту через Telegram: t.me/бот?start=cm<шаг 2 цифры + отметки 1 знак>…_<подпись>
+  function send() {
+    var core = qs.map(function (q, i) {
+      var bits = 0; marks[i].forEach(function (k) { bits |= (1 << k); });
+      return (q.s < 10 ? '0' : '') + q.s + bits.toString(16);
+    }).join('');
+    if (!d.bu || !tg || !tg.openTelegramLink) { msg(L.err); return; }
+    msg(L.sent); haptic('ok');
+    setTimeout(function () {
+      try { tg.openTelegramLink('https://t.me/' + d.bu + '?start=cm' + core + '_' + d.tk); } catch (e) { msg(L.err); return; }
+      setTimeout(function () { try { tg.close(); } catch (e) {} }, 600);
+    }, 300);
+  }
+  render(1);
 })();
 </script>
 </body>
