@@ -35,6 +35,8 @@
   .opt.on{border-color:var(--ok);background:var(--okbg)}
   .fld{display:block;width:100%;font-family:inherit;font-size:16px;line-height:1.4;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--text);margin:0 0 14px}
   textarea.fld{min-height:96px;resize:vertical}
+  .fld::placeholder{color:var(--hint);font-style:italic;opacity:1}
+  .fld:focus::placeholder{color:transparent}
   .bar{position:fixed;left:0;right:0;bottom:0;padding:12px 16px calc(14px + env(safe-area-inset-bottom));background:var(--bg);border-top:1px solid var(--line);display:flex;gap:10px}
   button.b{flex:1;font-size:17px;padding:14px;border:0;border-radius:12px;font-weight:500}
   #back{background:var(--card);color:var(--text)}
@@ -44,12 +46,11 @@
   .q{animation:in .22s ease-out}.q.rev{animation:inr .22s ease-out}
   @keyframes in{from{opacity:0;transform:translateX(24px)}to{opacity:1;transform:none}}
   @keyframes inr{from{opacity:0;transform:translateX(-24px)}to{opacity:1;transform:none}}
-  .ver{position:fixed;right:8px;top:4px;font-size:10px;opacity:.3}
+  .ver{text-align:center;font-size:10px;opacity:.3;margin:24px 0 0}
 </style>
 </head>
 <body>
-<div class="ver">r2 · 7b34207d</div>
-<div class="w" id="w"></div>
+<div class="w"><div id="w"></div><div class="ver">r3 · 7b34207d</div></div>
 <div class="bar" id="bar" style="display:none"><button class="b" id="back"></button><button class="b" id="go"></button></div>
 <script>
 // Тексты стандартов (генерируются из кода бота, не править вручную)
